@@ -91,13 +91,19 @@ def parse_en_ref(cita: str) -> tuple[str, int, int, int] | None:
     )
 
 
-def clean_verse_text(text: str) -> str:
-    """Strip database markup and editorial notes while preserving verse text."""
+def clean_verse_text(text: str, keep_strong: bool = False) -> str:
+    """Strip database markup and editorial notes while preserving verse text.
+
+    Strong's numbers (``<S>1063</S>``) are dropped unless ``keep_strong`` is set,
+    in which case they are kept verbatim and only other markup is removed.
+    """
     # The backreference pairs each open tag with its own close tag, so a note
     # that nests another element (<n>…<f>[30]</f>…</n>) is dropped whole.
-    text = re.sub(r"<(f|n|S|m)>.*?</\1>", "", text)
+    dropped = "f|n|m" if keep_strong else "f|n|S|m"
+    text = re.sub(rf"<({dropped})>.*?</\1>", "", text)
     text = text.replace("&quot;", '"')
-    text = re.sub(r"<[^>]+>", "", text)
+    other_tags = r"<(?!/?S>)[^>]+>" if keep_strong else r"<[^>]+>"
+    text = re.sub(other_tags, "", text)
     text = re.sub(r"[①-⓿]", "", text)
     text = re.sub(r"\s+", " ", text)
     return re.sub(r"\s+([,;:.!?])", r"\1", text).strip()
@@ -109,6 +115,7 @@ def fetch_text(
     chapter: int,
     v_start: int,
     v_end: int,
+    keep_strong: bool = False,
 ) -> str | None:
     """Fetch and sanitize a complete verse range, or return ``None``."""
     cursor.execute(
@@ -122,7 +129,7 @@ def fetch_text(
         return None  # a verse in the range is missing: never return a partial range
     if any(text is None for _, text in rows):
         return None
-    return clean_verse_text(" ".join(text for _, text in rows))
+    return clean_verse_text(" ".join(text for _, text in rows), keep_strong)
 
 
 class VerseResolver:
@@ -266,7 +273,7 @@ class VerseResolver:
             new_end = new_start + (v_end - v_start)
         return int(new_chapter), new_start, new_end
 
-    def resolve(self, cita_en: str) -> Resolution:
+    def resolve(self, cita_en: str, keep_strong: bool = False) -> Resolution:
         parsed = parse_en_ref(cita_en)
         if parsed is None:
             return Resolution(None, None, f"could not parse reference: '{cita_en}'")
@@ -281,7 +288,7 @@ class VerseResolver:
 
         cursor = self._require_cursor()
         local_name = self._native_book_name(book_number, book_en)
-        texto = fetch_text(cursor, book_number, chapter, v_start, v_end)
+        texto = fetch_text(cursor, book_number, chapter, v_start, v_end, keep_strong)
         range_suffix = f"{v_start}-{v_end}" if v_start != v_end else str(v_start)
         if texto is None:
             cursor.execute(
@@ -304,11 +311,13 @@ class VerseResolver:
             )
         return Resolution(f"{local_name} {chapter}:{range_suffix}", texto, None)
 
-    def resolve_many(self, refs: list[str]) -> list[dict[str, str | None]]:
+    def resolve_many(
+        self, refs: list[str], keep_strong: bool = False
+    ) -> list[dict[str, str | None]]:
         return [
             {"ref": ref, "cita": cita, "texto": text, "error": error}
             for ref in refs
-            for cita, text, error in [self.resolve(ref)]
+            for cita, text, error in [self.resolve(ref, keep_strong)]
         ]
 
     def verse_count(self) -> int:

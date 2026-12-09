@@ -66,6 +66,59 @@ class TestCleanVerseText:
         assert clean_verse_text("Dieu ① est , bon !") == "Dieu est, bon!"
 
 
+STRONG_RAW = "<J>For<S>1063</S> God<S>2316</S> so loved<S>25</S> the world<S>2889</S>, that</J>"
+
+
+class TestKeepStrong:
+    def test_strong_numbers_are_dropped_by_default(self):
+        assert clean_verse_text(STRONG_RAW) == "For God so loved the world, that"
+
+    def test_keep_strong_keeps_numbers_and_strips_other_markup(self):
+        assert (
+            clean_verse_text(STRONG_RAW, keep_strong=True)
+            == "For<S>1063</S> God<S>2316</S> so loved<S>25</S> the world<S>2889</S>, that"
+        )
+
+    def test_keep_strong_still_drops_footnotes_and_notes(self):
+        raw = "In<f>[3]</f> the<S>1722</S> beginning<n>note<f>[1]</f></n>"
+        assert clean_verse_text(raw, keep_strong=True) == "In the<S>1722</S> beginning"
+
+    def test_keep_strong_on_text_without_numbers_is_unchanged(self):
+        assert clean_verse_text("Dieu ① est , bon !", keep_strong=True) == (
+            "Dieu est, bon!"
+        )
+
+    def test_resolve_keeps_strong_only_on_request(self, make_db):
+        path = make_db([(500, "John")], [(500, 3, 16, STRONG_RAW)])
+        with VerseResolver(path) as r:
+            assert r.resolve("John 3:16")[1] == "For God so loved the world, that"
+            assert r.resolve("John 3:16", keep_strong=True)[1].startswith(
+                "For<S>1063</S> God<S>2316</S>"
+            )
+
+    def test_resolve_many_passes_keep_strong_through(self, make_db):
+        path = make_db([(500, "John")], [(500, 3, 16, STRONG_RAW)])
+        with VerseResolver(path) as r:
+            plain, tagged = r.resolve_many(["John 3:16"]), r.resolve_many(
+                ["John 3:16"], keep_strong=True
+            )
+        assert "<S>" not in plain[0]["texto"]
+        assert "<S>25</S>" in tagged[0]["texto"]
+
+    def test_keep_strong_applies_across_a_range(self, make_db):
+        path = make_db(
+            [(500, "John")],
+            [(500, 3, 16, "a<S>1</S>"), (500, 3, 17, "b<S>2</S>")],
+        )
+        with VerseResolver(path) as r:
+            assert r.resolve("John 3:16-17", keep_strong=True)[1] == "a<S>1</S> b<S>2</S>"
+
+    def test_keep_strong_leaves_errors_unchanged(self, make_db):
+        path = make_db([(500, "John")], [(500, 3, 16, "x")])
+        with VerseResolver(path) as r:
+            assert "verse not found" in r.resolve("John 3:99", keep_strong=True)[2]
+
+
 class TestHindiBookNames:
     @pytest.mark.parametrize("book", HIOV_LONG)
     def test_gospel_long_form_normalized_via_db_language(self, make_db, book):
