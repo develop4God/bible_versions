@@ -150,7 +150,7 @@ with VerseResolver(str(database_path("hi", "HERV"))) as r:
     ...
 ```
 
-`database_path(language, version)` reads the file **in place** from a `bible_versions` checkout (set `BIBLE_VERSIONS_DIR`, or it uses the checkout the package runs from) and checks its hash against `index.json`. With no checkout (CI, another machine) it downloads the file listed in `index.json` from `main`, verifies the hash, and caches it under `~/.cache/bible_resolver/dbs/`; offline it reuses the cache. A bad download raises `DatabaseIntegrityError`; an unknown version raises `DatabaseNotFoundError`.
+`database_path(language, version)` reads the file **in place** from a `bible_versions` checkout (set `BIBLE_VERSIONS_DIR`, or it uses the checkout the package runs from) and checks its hash against `index.json`. With no checkout (CI, another machine) it downloads the file listed in `index.json` from `main` (or the git ref in `BIBLE_VERSIONS_REF`: a branch, tag or commit sha, so data can match the code revision), verifies the hash, and caches it under `~/.cache/bible_resolver/dbs/`; offline it reuses the cache. A bad download raises `DatabaseIntegrityError`; an unknown version raises `DatabaseNotFoundError`.
 
 Run the tests with `uv run pytest` (they cover every shipped DB, including long/irregular book names in HIOV, ARA/ARC/NVI and Chinese).
 

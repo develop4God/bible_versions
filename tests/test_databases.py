@@ -162,3 +162,26 @@ def test_remote_offline_uses_cache_else_clear_error(monkeypatch):
     cached.parent.mkdir(parents=True)
     cached.write_bytes(blob)
     assert database_path("es", "X") == cached
+
+
+def test_pin_url_rewrites_main_urls_to_the_data_ref(monkeypatch):
+    monkeypatch.setattr(sot, "RAW_BASE", f"{sot._RAW_ROOT}/abc123")
+    assert sot.pin_url(f"{sot._RAW_ROOT}/main/en/KJV_en.SQLite3.gz") == (
+        f"{sot._RAW_ROOT}/abc123/en/KJV_en.SQLite3.gz"
+    )
+    assert sot.pin_url("https://x/db") == "https://x/db"
+
+
+def test_data_ref_comes_from_the_environment(monkeypatch):
+    import importlib
+
+    monkeypatch.setenv("BIBLE_VERSIONS_REF", "abc123")
+    try:
+        importlib.reload(sot)
+        assert sot.RAW_BASE.endswith("/abc123") and sot.INDEX_URL.endswith(
+            "/abc123/index.json"
+        )
+    finally:
+        monkeypatch.delenv("BIBLE_VERSIONS_REF")
+        importlib.reload(sot)
+    assert sot.RAW_BASE.endswith("/main")

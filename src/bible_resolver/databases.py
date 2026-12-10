@@ -84,9 +84,11 @@ def _from_remote(language: str, version: str) -> Path:
     ):
         return target
     try:
-        data = books_sot._fetch(entry["url"])
+        data = books_sot._fetch(books_sot.pin_url(entry["url"]))
     except OSError as exc:
-        raise DatabaseIntegrityError(f"cannot download {entry['url']}: {exc}") from exc
+        raise DatabaseIntegrityError(
+            f"cannot download {books_sot.pin_url(entry['url'])}: {exc}"
+        ) from exc
     if books_sot.content_hash(data) != entry["hash"]:
         raise DatabaseIntegrityError(
             f"{entry['file']} hash {books_sot.content_hash(data)} does not match "
