@@ -22,10 +22,20 @@ import warnings
 from functools import cache
 from pathlib import Path
 
-RAW_BASE = "https://raw.githubusercontent.com/develop4God/bible_versions/main"
+_RAW_ROOT = "https://raw.githubusercontent.com/develop4God/bible_versions"
+# Without a local checkout, data is fetched from this git ref. Set BIBLE_VERSIONS_REF (branch, tag
+# or commit sha) to pin downloads to the revision your code was tested against.
+DATA_REF = os.environ.get("BIBLE_VERSIONS_REF") or "main"
+RAW_BASE = f"{_RAW_ROOT}/{DATA_REF}"
 BOOKS_URL = f"{RAW_BASE}/bible_books.json"
 INDEX_URL = f"{RAW_BASE}/index.json"
 FETCH_TIMEOUT = 10
+
+
+def pin_url(url: str) -> str:
+    """Rewrite an index.json `url` (which names `main`) to DATA_REF; other URLs pass through."""
+    prefix = f"{_RAW_ROOT}/main/"
+    return f"{RAW_BASE}/{url[len(prefix) :]}" if url.startswith(prefix) else url
 
 
 class BooksSotError(RuntimeError):
